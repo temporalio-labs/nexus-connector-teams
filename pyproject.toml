@@ -1,0 +1,53 @@
+[project]
+name = "nexus-connector-teams"
+version = "0.1.0"
+description = "Temporal Nexus connector for Microsoft Teams outbound messaging"
+license = "MIT"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "microsoft-teams-apps>=2.2.1,<3",
+    "temporalio>=1.35.0,<2",
+]
+
+[project.scripts]
+nexus-connector-teams = "nexus_connector_teams.worker:run"
+
+[dependency-groups]
+dev = [
+    "pyright>=1.1.400",
+    "pytest>=8.4.0",
+    "pytest-asyncio>=1.0.0",
+    "ruff>=0.12.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/nexus_connector_teams"]
+
+[tool.pytest.ini_options]
+addopts = "--quiet"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+markers = ["e2e: starts a local Temporal dev server (skipped with -m 'not e2e')"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["src/nexus_connector_teams/generated"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC"]
+
+[tool.ruff.lint.isort]
+# The tests import their helper modules (tests/fakes.py, tests/caller.py) by name.
+known-first-party = ["nexus_connector_teams", "fakes", "caller"]
+
+[tool.pyright]
+pythonVersion = "3.11"
+typeCheckingMode = "standard"
+include = ["src", "tests"]

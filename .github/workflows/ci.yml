@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Run ruff
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+
+      - name: Run pyright
+        run: uv run pyright
+
+      # The end-to-end tests start a dev server with the temporal CLI. No Microsoft account is
+      # needed: they run against fake Teams clients (tests/fakes.py).
+      - name: Install the Temporal CLI
+        run: |
+          curl --silent --show-error --fail https://temporal.download/cli.sh | sh
+          echo "$HOME/.temporalio/bin" >> "$GITHUB_PATH"
+
+      - name: Run tests
+        run: uv run pytest
+
+      - name: Check generated code is up to date
+        run: |
+          make generate
+          if [ -n "$(git status --porcelain src/nexus_connector_teams/generated)" ]; then
+            echo "Generated code is out of date. Run 'make generate' and commit."
+            git status --porcelain src/nexus_connector_teams/generated
+            git diff src/nexus_connector_teams/generated
+            exit 1
+          fi
