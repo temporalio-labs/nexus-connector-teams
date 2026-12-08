@@ -6,13 +6,20 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   ci:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          version: "0.13.13"
+          # The oldest Python that pyproject.toml supports (and pyright targets).
+          python-version: "3.11"
 
       - name: Install dependencies
         run: uv sync --locked
@@ -28,8 +35,16 @@ jobs:
       # The end-to-end tests start a dev server with the temporal CLI. No Microsoft account is
       # needed: they run against fake Teams clients (tests/fakes.py).
       - name: Install the Temporal CLI
+        env:
+          TEMPORAL_CLI_VERSION: 1.10.2
+          TEMPORAL_CLI_SHA256: 83393382bc386e64e6b18fd62e2f145662e38a130b075c9c71c4ff65eacf7894
         run: |
-          curl --silent --show-error --fail https://temporal.download/cli.sh | sh
+          tarball="temporal_cli_${TEMPORAL_CLI_VERSION}_linux_amd64.tar.gz"
+          curl --silent --show-error --fail --location --output "$RUNNER_TEMP/$tarball" \
+            "https://github.com/temporalio/cli/releases/download/v${TEMPORAL_CLI_VERSION}/$tarball"
+          echo "$TEMPORAL_CLI_SHA256  $RUNNER_TEMP/$tarball" | sha256sum --check --strict
+          mkdir -p "$HOME/.temporalio/bin"
+          tar -xzf "$RUNNER_TEMP/$tarball" -C "$HOME/.temporalio/bin" temporal
           echo "$HOME/.temporalio/bin" >> "$GITHUB_PATH"
 
       - name: Run tests
