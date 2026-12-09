@@ -177,3 +177,126 @@ async def test_update_rejects_handle_with_another_transport_mode(teams: FakeTeam
 
     with pytest.raises(ValueError, match="transport mode"):
         await teams.platform.update_stream(UpdateStream(handle, "hello"))
+
+
+# platform.py line 48->59: approval_card when tool_input is empty omits the monospace block
+def test_approval_card_without_tool_input_omits_monospace_block() -> None:
+    from nexus_connector_teams.contracts import ApprovalPrompt, TextMetadata
+    from nexus_connector_teams.platform import approval_card
+
+    m = TextMetadata(
+        sender_id="user-1",
+        conversation_id="conv-1",
+        thread_id="",
+        text="",
+        service_url="https://teams.test/",
+        channel_id="msteams",
+    )
+    prompt = ApprovalPrompt(m, "tool-1", "deploy", "", "session-1")
+    card = approval_card(prompt)
+    body = card.model_dump(by_alias=True, exclude_none=True)["body"]
+    # Only TextBlock header + FactSet; no monospace block for empty tool_input.
+    assert len(body) == 2
+    assert all(item.get("fontType") != "Monospace" for item in body)
+
+
+def test_approval_card_with_tool_input_includes_monospace_block() -> None:
+    from nexus_connector_teams.contracts import ApprovalPrompt, TextMetadata
+    from nexus_connector_teams.platform import approval_card
+
+    m = TextMetadata(
+        sender_id="user-1",
+        conversation_id="conv-1",
+        thread_id="",
+        text="",
+        service_url="https://teams.test/",
+        channel_id="msteams",
+    )
+    prompt = ApprovalPrompt(m, "tool-1", "deploy", '{"env": "prod"}', "session-1")
+    card = approval_card(prompt)
+    body = card.model_dump(by_alias=True, exclude_none=True)["body"]
+    assert len(body) == 3
+    assert body[2]["fontType"] == "Monospace"
+
+
+# platform.py line 81: _sent_id raises ValueError for empty, placeholder, or non-string id
+def test_sent_id_raises_for_empty_id() -> None:
+    from nexus_connector_teams.platform import _sent_id
+
+    class Sent:
+        id = ""
+
+    with pytest.raises(ValueError, match="Teams activity response missing id"):
+        _sent_id(Sent())
+
+
+def test_sent_id_raises_for_placeholder_id() -> None:
+    from nexus_connector_teams.platform import _sent_id
+
+    class Sent:
+        id = "DO_NOT_USE_PLACEHOLDER_ID"
+
+    with pytest.raises(ValueError, match="Teams activity response missing id"):
+        _sent_id(Sent())
+
+
+def test_sent_id_raises_for_non_string_id() -> None:
+    from nexus_connector_teams.platform import _sent_id
+
+    class Sent:
+        id = 42  # not a string
+
+    with pytest.raises(ValueError, match="Teams activity response missing id"):
+        _sent_id(Sent())
+
+
+def test_sent_id_returns_valid_id() -> None:
+    from nexus_connector_teams.platform import _sent_id
+
+    class Sent:
+        id = "activity-123"
+
+    assert _sent_id(Sent()) == "activity-123"
+
+
+# platform.py finish_stream: stream already canceled → returns without calling close()
+async def test_finish_stream_returns_early_if_already_canceled(teams: FakeTeams) -> None:
+
+    await teams.platform.begin_stream(BeginStream(metadata=metadata(), conversation_type="personal"))
+    stream = teams.streams[0]
+    stream.canceled = True  # simulate cancellation before finishStream runs
+
+    await teams.platform.finish_stream(FinishStream(HANDLE))
+
+    # close() was not called because the stream was already canceled
+    assert ("close",) not in stream.calls
+
+
+# platform.py lines 192-200: finish_stream raises RuntimeError when close() returns None
+async def test_finish_stream_raises_if_close_returns_none(teams: FakeTeams) -> None:
+
+    await teams.platform.begin_stream(BeginStream(metadata=metadata(), conversation_type="personal"))
+    stream = teams.streams[0]
+
+    # Override close() on this instance to return None (emulator quirk / production bug guard)
+    async def close_returning_none() -> None:
+        stream.calls.append(("close",))
+        return None  # type: ignore[return-value]
+
+    stream.close = close_returning_none  # type: ignore[method-assign]
+
+    with pytest.raises(RuntimeError, match="Teams SDK stream did not produce a final activity"):
+        await teams.platform.finish_stream(FinishStream(HANDLE))
+
+    # Stream was cleaned up even on failure
+    assert HANDLE.id not in teams.platform.streams
+
+
+# platform.py: finish_stream cleans up streams dict in its finally block even on error
+async def test_finish_stream_removes_stream_from_dict_after_close(teams: FakeTeams) -> None:
+    await teams.platform.begin_stream(BeginStream(metadata=metadata(), conversation_type="personal"))
+    assert HANDLE.id in teams.platform.streams
+
+    await teams.platform.finish_stream(FinishStream(HANDLE))
+
+    assert HANDLE.id not in teams.platform.streams

@@ -35,6 +35,9 @@ real Teams SDK and MSAL with MSAL's two network steps (authority discovery and t
 | `tests/test_platform.py` | `TeamsPlatform`: stream lifecycle, message posting, card posting. |
 | `tests/test_worker.py` | Outbound Connector startup and task queue configuration. |
 | `tests/test_e2e.py` | End-to-end: a caller workflow calls the Outbound Connector through a real Nexus endpoint. |
+| `tests/test_emulator.py` | Optional: every operation through a real Nexus endpoint, with the real Teams SDK, against the Microsoft 365 Agents Playground. See [Emulator Test](#emulator-test). |
+| `tests/test_configui_gendocs.py` | The setup page's `gendocs` writer: updates the table between the markers, and fails on a missing file or missing markers. |
+| `tests/test_configui_temporal.py` | The setup page's Temporal profile helpers: the profile summary, the default config file path per platform, and each profile setting as its variable. |
 
 ## End-to-End Tests
 
@@ -52,6 +55,22 @@ A caller workflow calls `TeamsService` through a Nexus endpoint. The tests verif
   that opened it (stream pinning).
 - A request the Outbound Connector can't do fails with `InvalidTeamsActivityInput` without calling Teams.
 - Input outside the contract fails with `BAD_REQUEST` / `PayloadValidationError` without starting an activity.
+
+## Emulator Test
+
+`tests/test_emulator.py` runs every operation against the
+[Microsoft 365 Agents Playground](https://www.npmjs.com/package/@microsoft/m365agentsplayground), a local
+Teams emulator, with the real Teams SDK instead of the fakes. It needs Node.js (`npx`) and no Microsoft
+account. It is skipped unless you ask for it, because it downloads the Playground from npm:
+
+```bash
+TEAMS_EMULATOR=1 uv run pytest tests/test_emulator.py -v
+```
+
+The Playground answers a message with a card with `202` and no message ID, where Teams returns `201` with
+the ID, so `postApprovalPrompt` fails there with "Teams activity response missing id". The test expects
+that failure. The Playground has no delete and no way to read the conversation back, so check how
+messages look by eye in its UI.
 
 ## No Real-Teams Test Workflow
 
