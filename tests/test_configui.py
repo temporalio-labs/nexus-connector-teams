@@ -93,7 +93,13 @@ async def test_settings_json_lists_every_variable_and_never_a_secret() -> None:
 
     names = [v["name"] for s in p["sections"] for v in s["variables"]]
     assert names == [v.name for v in PROGRAM.variables()], "every variable in the settings list, in its order"
-    assert [s["title"] for s in p["sections"]] == ["Microsoft Entra app and bot", "Nexus", "Temporal", "Network"]
+    assert [s["title"] for s in p["sections"]] == [
+        "Microsoft Entra app and bot",
+        "Nexus",
+        "Temporal",
+        "Network",
+        "Logging",
+    ]
     for s in p["sections"]:
         for v in s["variables"]:
             assert list(v) == ["name", "help", "default", "required", "secret", "external", "aliases"]

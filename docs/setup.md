@@ -2,31 +2,36 @@
 
 ## Requirements
 
-- Python 3.11 or later and [uv](https://docs.astral.sh/uv/). The lock file is pinned to Python 3.14.
-- [temporalio](https://github.com/temporalio/sdk-python) 1.35.0 (installed; requires ≥ 1.35.0).
-- [microsoft-teams-apps](https://github.com/microsoft/teams-ai) 2.2.1 (installed; requires ≥ 2.2.1, < 3).
+- Python 3.11 or later and [uv](https://docs.astral.sh/uv/).
 - Temporal Server 1.32 or later, or Temporal Cloud. For a local dev server, Temporal CLI 1.9.1 or later.
   The Outbound Connector's namespace needs **standalone activities with completion callbacks**
   (see [Start Temporal](#start-temporal)).
 
 ## Azure Bot and Entra App Registration
 
-The Outbound Connector drives one Teams bot. Before running it you need:
+The Outbound Connector drives one Teams bot. To set one up (Microsoft's version:
+[Teams SDK manual configuration](https://learn.microsoft.com/en-us/microsoftteams/platform/teams-sdk/teams/configuration/manual-configuration)):
 
-1. A **Microsoft Entra app registration** in your tenant. Note its application (client) ID and directory
-   (tenant) ID.
-2. A **client secret** under Certificates & Secrets in that registration.
-3. An **Azure Bot** resource pointing at that Entra app, with the Microsoft Teams channel enabled and the bot
-   installed in the conversations it will post to.
-
-The Outbound Connector only sends messages; it does not receive them. Inbound messages and card-button clicks
-go to the bot's messaging webhook, which this connector does not serve.
+1. In the [Microsoft Entra admin center](https://entra.microsoft.com), **App registrations > New
+   registration**, single tenant. Note its **Application (client) ID** (`MICROSOFT_APP_ID`) and
+   **Directory (tenant) ID** (`MICROSOFT_TENANT_ID`).
+2. In the registration, **Certificates & secrets > Client secrets > New client secret**. Copy its
+   **Value** (`MICROSOFT_APP_PASSWORD`).
+3. In the [Azure portal](https://portal.azure.com), **Create a resource > Azure Bot**: type **Single
+   Tenant**, creation type **Use existing app registration**, with the app ID and tenant ID.
+4. In the bot, **Settings > Channels**: add **Microsoft Teams**. Leave **Settings > Configuration >
+   Messaging endpoint** empty unless you run a webhook for replies (see below).
+5. In the [Teams Developer Portal](https://dev.teams.microsoft.com/apps), **New app**, then **App
+   features > Bot > Enter a bot ID** with the app ID, and the scopes it will post in (Personal, Team,
+   Group chat). **Publish > Download the app package**.
+6. In Teams, **Apps > Manage your apps > Upload an app > Upload a custom app** with the package, and add
+   it to the team or chat it will post to. If the option is missing, your Teams admin must allow
+   custom apps.
 
 ## Environment Variables
 
 Set these for the Outbound Connector (`uv run nexus-connector-teams`). The [setup page](#setup-page)
-shows the same list and tests your values. The tables below are generated from
-`src/nexus_connector_teams/config.py` with `make docs`: change a variable there, not here.
+shows the same list and tests your values. Only the three `MICROSOFT_*` variables are required.
 
 <!-- settings:start -->
 ### Microsoft Entra app and bot
@@ -80,35 +85,18 @@ gRPC headers sent with every call to Temporal: `TEMPORAL_GRPC_META_<NAME>` sends
 | `SSL_CERT_DIR` |  | the system's | *Read by the Teams SDK (httpx2) and the Temporal SDK's core (rustls-native-certs) from the process's environment.* A directory of CA certificates (with OpenSSL's hashed names) to trust instead of the system's, for the same connections as `SSL_CERT_FILE`: httpx2 reads it only when `SSL_CERT_FILE` is unset; the Temporal SDK reads both, and takes a `:`-separated list of directories. MSAL's Entra token requests don't use it. |
 | `REQUESTS_CA_BUNDLE` |  | the certifi package's bundle | *Read by MSAL (requests) from the process's environment; also as `CURL_CA_BUNDLE` when unset or empty.* A PEM file of the CA certificates to trust for MSAL's Microsoft Entra token requests, instead of the certifi package's bundle, which requests uses rather than the system's. The Teams SDK's Bot Framework calls and the connection to Temporal don't use it: see `SSL_CERT_FILE`. |
 
+### Logging
+
+| Variable | Required | Default | Meaning |
+|---|---|---|---|
+| `LOG_LEVEL` |  | info | The least severe log lines written: `debug`, `info`, `warn` or `error`. At `info`, one line per operation with its outcome. |
+| `LOG_FORMAT` |  | text | `text` (`key=value` pairs) or `json` (one object per line), to stderr. |
+
 <!-- settings:end -->
 
-The Temporal section lists every variable the Temporal SDK's envconfig reads, except `TEMPORAL_CODEC_*`,
-which the Python SDK reads and ignores. The `TEMPORAL_*` variables and the `temporal` CLI's profile file
-(`temporal.toml`) are read the same way the CLI reads them. A variable overrides the file.
-
-The Teams SDK reads `CLOUD` and `OAUTH_URL` from the environment itself unless it is handed them; the Outbound
-Connector hands it these settings' values (and the credentials and service URL), so what it uses is what the
-table says. It never uses the SDK's `CLIENT_ID`, `CLIENT_SECRET`, `TENANT_ID`, `SERVICE_URL` or `PORT`, nor
-`MANAGED_IDENTITY_CLIENT_ID` (the client secret takes precedence) or
-`DANGEROUSLY_ALLOW_UNAUTHENTICATED_REQUESTS` (the Outbound Connector serves no incoming HTTP).
-
-The Network variables are read by libraries straight from the process's environment, not by the
-Outbound Connector: set them where it runs. Each says which library reads it.
-
-The namespace defaults to `connectors`. To use another, set `TEMPORAL_NAMESPACE` or the profile's
-`namespace`. `default` is an ordinary name: `TEMPORAL_NAMESPACE=default` uses the `default` namespace.
-
-All Nexus connectors default to the same `connectors` namespace, and their task queues keep them apart. This
-connector's task queue is `nexus-connector-teams`; set `NEXUS_TASK_QUEUE` to change it. Two copies serving
-different bots in one namespace need different task queues. Each process's private stream queue
-(`<queue>-stream-<hex>`) is named after its task queue and is unique per process, so sharing the namespace
-doesn't affect it.
-
-Do not put `MICROSOFT_APP_PASSWORD` in your shell history. Use:
-
-```bash
-read -rs MICROSOFT_APP_PASSWORD && export MICROSOFT_APP_PASSWORD
-```
+The Outbound Connector ignores the Teams SDK's own `CLIENT_ID`, `CLIENT_SECRET`, `TENANT_ID`,
+`SERVICE_URL`, `PORT` and `MANAGED_IDENTITY_CLIENT_ID`: use the variables above. It ignores
+`TEMPORAL_CODEC_*` too.
 
 ## Setup page
 
@@ -118,28 +106,20 @@ To work out the variables in a form and test them before starting the Outbound C
 make configui    # or: uv run python -m nexus_connector_teams.configui --addr localhost:8090
 ```
 
-and open <http://localhost:8090>. The page shows every variable above with its help and default, and
-the value set in the terminal you started it from. Secrets (`MICROSOFT_APP_PASSWORD`, `TEMPORAL_API_KEY`,
-`TEMPORAL_TLS_CLIENT_KEY_DATA`, `TEMPORAL_GRPC_META_*`) show only as set or not set; a secret you type is
-used for the test only, never shown again or saved. A value from the Temporal profile file shows as a note
-under its variable. The Network variables are read-only: the page shows them as the libraries read them
-where you started it, with a proxy's password as `****`, and the Test runs with them; to change one, set it
-in your shell and start the page again. **Test** checks:
+and open <http://localhost:8090>. The page shows every variable above with the value set in the terminal
+you started it from. Secrets show only as set or not set; a secret you type is used for the test only and
+never saved. The Network variables are read-only: to change one, set it in your shell and start the page
+again. **Test** checks:
 
-- **Settings**: every variable, as the Outbound Connector checks them at startup, listing every problem at once.
-- **Temporal**: it says which profile file and profile it read, connects as the Outbound Connector would, then checks that the namespace exists and that a
-  Nexus endpoint targets it and the task queue (`NEXUS_TASK_QUEUE`). If none does, it shows the
-  command to create one. If it can't list endpoints (as on Temporal Cloud without permission), it
-  warns instead.
-- **Outbound Connector**: it builds the Teams SDK's App from the values as the Outbound Connector does and gets a Bot
-  Framework token through it (App, TokenManager, MSAL), from the `CLOUD`'s Microsoft Entra
-  (`login.microsoftonline.com` for `Public`), through any proxy set. A wrong tenant, app ID or password,
-  or an expired secret, shows as a problem naming the variable to fix, with Entra's `AADSTS` code. It doesn't check the Azure Bot resource or where the bot is installed, and it posts
-  nothing to Teams.
+- **Settings**: every variable, as the Outbound Connector checks them at startup.
+- **Temporal**: it connects as the Outbound Connector would, checks that the namespace exists and that a
+  Nexus endpoint targets it and the task queue, and if none does, shows the command to create one.
+- **Outbound Connector**: it gets a Bot Framework token from Microsoft Entra as the Outbound Connector
+  does. A wrong tenant, app ID or password, or an expired secret, shows as a problem naming the variable
+  to fix. It doesn't check the Azure Bot resource or where the bot is installed, and posts nothing to Teams.
 
-The page ends with the `export` lines to set, with a `<set NAME>` placeholder for each secret. It never
-changes the Outbound Connector's environment, it only answers on localhost, and the Outbound Connector never
-imports it.
+The page ends with the `export` lines to set. It only answers on localhost and never changes the
+Outbound Connector's environment.
 
 ## Start Temporal
 
@@ -153,16 +133,15 @@ temporal server start-dev \
   --namespace teams-test
 ```
 
-`connectors` is the Outbound Connector's default namespace. `teams-test` stands in for a caller namespace
-during development. The local dev server does not persist state across restarts — the endpoint must be
-recreated each time (see [Create the Nexus Endpoint](#create-the-nexus-endpoint)).
+`connectors` is the Outbound Connector's default namespace; `teams-test` stands in for a caller
+namespace. The dev server forgets the endpoint when it restarts, so create it again each time.
 
 On Temporal Cloud, confirm with Temporal that standalone activities with completion callbacks are enabled for
 the Outbound Connector's namespace before running.
 
 ## Create the Nexus Endpoint
 
-After the server is running, create the endpoint that callers use to reach the Outbound Connector:
+Create the endpoint that callers use to reach the Outbound Connector:
 
 ```bash
 temporal operator nexus endpoint create \
@@ -190,13 +169,12 @@ Serving TeamsService for app <id> (tenant <id>) in namespace 'connectors' at <ad
 on task queue 'nexus-connector-teams'; streams this process opens run on 'nexus-connector-teams-stream-<hex>'
 ```
 
-If any required `MICROSOFT_*` variables are missing or the Temporal connection fails, startup exits
-with a single report listing every problem at once. Credentials are not validated at startup; a wrong
-app ID, password, or tenant appears on the first Teams call. To check them first, use the
+If anything is wrong, it exits with a report listing every problem. Credentials aren't checked at
+startup: a wrong one shows up on the first Teams call, so check them first with the
 [setup page](#setup-page).
 
-You can run as many Outbound Connector processes as you like on the same task queue. Each gets its own private
-stream task queue; see [Stream Pinning](troubleshooting.md#stream-pinning) for why this matters.
+You can run as many Outbound Connector processes as you like on the same task queue; see
+[Stream Pinning](how-it-works.md#stream-pinning).
 
 ## Connecting to Temporal Cloud
 
@@ -208,5 +186,17 @@ export TEMPORAL_NAMESPACE=<your-namespace>
 export TEMPORAL_API_KEY=<your-api-key>
 ```
 
-Or configure them in a `temporal` CLI profile and set `TEMPORAL_PROFILE=<profile>`. The Outbound Connector
-reads connection settings with the same envconfig the `temporal` CLI uses.
+Or configure them in a `temporal` CLI profile and set `TEMPORAL_PROFILE=<profile>`.
+
+## Send a Test Message
+
+With the Outbound Connector running and the bot added to a team, copy a channel's link (**... > Get link
+to channel**); its conversation ID is the URL-decoded `19:...@thread.tacv2` part. Then, in another
+terminal (same `TEMPORAL_*` variables; caller namespace `teams-test`, endpoint `teams-endpoint`):
+
+```bash
+uv run python tests/send_message.py '19:...@thread.tacv2' 'Hello from Temporal'
+```
+
+The message appears in the channel, and the Outbound Connector logs `Teams operation completed`. A 1:1
+chat's ID comes only from the bot's webhook. If it fails, see [Troubleshooting](troubleshooting.md).

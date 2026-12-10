@@ -7,9 +7,8 @@ and a bad request fails in your code, with the field named, before it is sent.
 ## The contract
 
 The connector's operations are defined in one file, [`teams.nexusrpc.yaml`](../teams.nexusrpc.yaml),
-its *contract*. It names the service (`TeamsService`), its operations (`beginStream`,
-`updateStream`, `finishStream`, `postMessage`, `postApprovalPrompt`, `updateMessage`), and the
-input and output types as JSON Schema. It is the source of truth for what a request may contain;
+its *contract*. It names the service (`TeamsService`), its operations, and the input and
+output types as JSON Schema. It is the source of truth for what a request may contain;
 the Outbound Connector rejects anything it doesn't allow.
 
 ## nexgen

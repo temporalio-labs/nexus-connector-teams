@@ -119,6 +119,8 @@ for a Go workflow that streams then posts and the Python example.
   configuration or the Temporal connection fails, it exits with a single report listing every
   problem: missing `MICROSOFT_*` variables, any Temporal client config error, and any connection
   failure.
+- Each operation logs `Teams operation completed` or `Teams operation failed` (`LOG_LEVEL`,
+  `LOG_FORMAT`; docs/troubleshooting.md#logs).
 - The credentials aren't checked at startup: the first call shows a bad app ID, password, or
   tenant as an error from the Teams SDK. The setup page's Test (`make configui`) checks them first.
 - In the Web UI, the Outbound Connector's namespace (`connectors` by default) shows one standalone
@@ -213,6 +215,9 @@ against a real Teams tenant without the user's go-ahead: it posts messages.
   ApiClient sends.
 - `worker.py`: `stream_task_queue`, `new_workers`, `main` (reads `os_env()` once, builds the
   platform with `new_platform`).
+- `logs.py`: `configure(level, format)` (`LOG_LEVEL`, `LOG_FORMAT`), `TextFormatter`, `JsonFormatter`.
+  `activities.py`'s `_operation` logs one line per operation with `activity.logger`: ids and
+  outcome only, never message text.
 - `configui/`: the setup page, never imported by the Outbound Connector. `server.py` (`/api/settings`,
   `/api/test`, the same JSON as the Go connectors' configui) and `temporal.py` are generic;
   `index.html` is the Go connectors' file, unchanged; `connector.py` has `programs()` and the Entra

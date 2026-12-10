@@ -20,13 +20,11 @@ may be omitted. The full schema and all field descriptions are in
 
 The **`StreamHandle`** is `{id, conversationId, transportMode, taskQueue}`. Pass it to `updateStream` and
 `finishStream` exactly as `beginStream` returned it — its `taskQueue` routes updates to the process holding
-the stream. See [Stream Pinning](troubleshooting.md#stream-pinning).
+the stream. See [Stream Pinning](how-it-works.md#stream-pinning).
 
 ## From a Go Workflow
 
-Generate the Go types with nexgen (see [Other Languages](#typed-clients-and-other-languages)), or run `make clients` here and
-copy `.build/clients/go/teamsapi` into your module. They need `go.temporal.io/sdk` v1.50 or later and
-`github.com/nexus-rpc/sdk-go`.
+Get the Go types as described in [Typed clients](clients.md#go).
 
 ```go
 import (
@@ -70,8 +68,8 @@ variable). The other operations work the same way with `PostMessageInput`, `Post
 
 ## From a Python Workflow
 
-The Python types are this repository's `src/nexus_connector_teams/generated/teamsapi`, or
-`.build/clients/python/teamsapi` after `make clients`. They need `temporalio` 1.35 or later.
+Get the Python types as described in [Typed clients](clients.md#python). They need `temporalio` 1.35
+or later.
 
 ```python
 from temporalio import workflow
@@ -93,8 +91,4 @@ class NotifyWorkflow:
 
 [`tests/caller.py`](../tests/caller.py) has workflows that call every operation, including a stream.
 
-## Typed Clients and Other Languages
-
-The connector's contract, `teams.nexusrpc.yaml`, can generate typed request and response classes
-for Go, Python, TypeScript, and Java. See [Typed clients](clients.md) for the generated packages,
-how to run nexgen yourself, and how to call the connector without a generated client.
+For TypeScript, Java, or plain JSON without a generated client, see [Typed clients](clients.md).

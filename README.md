@@ -62,11 +62,11 @@ It is not a fit when:
 
 ## Documentation
 
+**Setup**
+
 There are a lot of options, because the connector is meant to be flexible enough for different
 Teams setups. Most of them can stay at their defaults: you need a handful of settings to get
 started.
-
-**Setup**
 
 - [Setup](docs/setup.md): register the bot in Azure and Microsoft Entra, create the endpoint, set
   the environment variables and run the Outbound Connector.
@@ -84,17 +84,16 @@ started.
 **Usage**
 
 - [Errors](docs/errors.md): error types, the retry policy, and the approval card's button data.
-- [Troubleshooting](docs/troubleshooting.md): common problems, streamed replies, and known gaps.
+- [Troubleshooting](docs/troubleshooting.md): common problems and known gaps.
 
 **Testing**
 
-- [Testing](docs/testing.md): the test suites, which need no Microsoft account. A good place to get
-  sample code: a working caller that calls every operation. An optional test runs every operation
-  against a local Teams emulator: `TEAMS_EMULATOR=1 uv run pytest tests/test_emulator.py`.
+- [Testing](docs/testing.md): running the tests, which need no Microsoft account, and a local Teams
+  emulator. The test caller is working sample code for every operation.
 
-**For maintainers**
+**Design**
 
-- [How it works](docs/how-it-works.md): the design and the code.
+- [How it works](docs/how-it-works.md): the architecture, guarantees and stream pinning.
 
 AI agents: see [AGENTS.md](AGENTS.md).
 
