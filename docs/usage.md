@@ -16,7 +16,7 @@ call it through the Nexus endpoint.
 
 `serviceUrl` defaults to `TEAMS_SERVICE_URL`; `channelId` defaults to `msteams`. Every other optional string
 may be omitted. The full schema and all field descriptions are in
-[`teams.nexusrpc.yaml`](../teams.nexusrpc.yaml).
+[`teams.nexusrpc.yaml`](../clients/teams.nexusrpc.yaml).
 
 The **`StreamHandle`** is `{id, conversationId, transportMode, taskQueue}`. Pass it to `updateStream` and
 `finishStream` exactly as `beginStream` returned it — its `taskQueue` routes updates to the process holding
@@ -24,7 +24,7 @@ the stream. See [Stream Pinning](how-it-works.md#stream-pinning).
 
 ## From a Go Workflow
 
-Get the Go types as described in [Typed clients](clients.md#go).
+Copy the Go types from [`clients/go/teamsapi`](../clients/go/teamsapi) into your module.
 
 ```go
 import (
@@ -68,8 +68,8 @@ variable). The other operations work the same way with `PostMessageInput`, `Post
 
 ## From a Python Workflow
 
-Get the Python types as described in [Typed clients](clients.md#python). They need `temporalio` 1.35
-or later.
+Copy the Python types from [`clients/python/teamsapi`](../clients/python/teamsapi) into your project.
+They need `temporalio` 1.35 or later.
 
 ```python
 from temporalio import workflow
@@ -91,4 +91,4 @@ class NotifyWorkflow:
 
 [`tests/caller.py`](../tests/caller.py) has workflows that call every operation, including a stream.
 
-For TypeScript, Java, or plain JSON without a generated client, see [Typed clients](clients.md).
+For TypeScript, Java, C#, or plain JSON without a generated client, see [Typed clients](../clients/).

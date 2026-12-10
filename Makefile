@@ -1,11 +1,13 @@
-.PHONY: generate clients docs configui test test-unit lint fmt ci
+.PHONY: generate docs configui test test-unit lint fmt ci
 
 # nexgen is downloaded from its GitHub release into .build/ the first time it is needed.
-NEXGEN_VERSION := 0.2.9
+NEXGEN_VERSION := 0.2.13
 NEXGEN_OS := $(if $(filter Darwin,$(shell uname -s)),apple-darwin,unknown-linux-gnu)
 NEXGEN_ARCH := $(if $(filter arm64 aarch64,$(shell uname -m)),aarch64,x86_64)
 NEXGEN := .build/nexgen-$(NEXGEN_VERSION)
 
+CONTRACT := clients/teams.nexusrpc.yaml
+# The connector's own Python bindings; they live inside the package so it can import them.
 GENERATED := src/nexus_connector_teams/generated/teamsapi
 
 $(NEXGEN):
@@ -13,20 +15,17 @@ $(NEXGEN):
 	curl --silent --show-error --fail --location https://github.com/temporalio/nexgen/releases/download/v$(NEXGEN_VERSION)/nexgen-v$(NEXGEN_VERSION)-$(NEXGEN_ARCH)-$(NEXGEN_OS).tar.gz | tar --extract --gzip --directory .build nexgen
 	mv .build/nexgen $@
 
+# Regenerates the connector's Python bindings and the committed callers' clients in clients/.
 # nexgen never deletes files, so a stale one from an earlier run would stay behind.
 generate: $(NEXGEN)
-	rm -rf $(GENERATED)
-	$(NEXGEN) python teams.nexusrpc.yaml --output $(GENERATED)
-
-# Callers' bindings for TeamsService in each language nexgen supports, into .build/clients/<lang>
-# (not committed). Copy the one you need into the calling project; see README "Call it".
-clients: $(NEXGEN)
-	rm -rf .build/clients
-	$(NEXGEN) go teams.nexusrpc.yaml --output .build/clients/go/teamsapi
-	gofmt -w .build/clients/go/teamsapi
-	$(NEXGEN) python teams.nexusrpc.yaml --output .build/clients/python/teamsapi
-	$(NEXGEN) typescript teams.nexusrpc.yaml --output .build/clients/typescript/teamsapi
-	$(NEXGEN) java teams.nexusrpc.yaml --package-name io.temporal.connectors.teamsapi --output .build/clients/java/teamsapi
+	rm -rf $(GENERATED) clients/go clients/python clients/typescript clients/java clients/dotnet
+	$(NEXGEN) python $(CONTRACT) --output $(GENERATED)
+	$(NEXGEN) go $(CONTRACT) --output clients/go/teamsapi
+	gofmt -w clients/go/teamsapi
+	$(NEXGEN) python $(CONTRACT) --output clients/python/teamsapi
+	$(NEXGEN) typescript $(CONTRACT) --output clients/typescript/teamsapi
+	$(NEXGEN) java $(CONTRACT) --package-name io.temporal.connectors.teams --output clients/java/io/temporal/connectors/teams
+	$(NEXGEN) dotnet $(CONTRACT) --namespace Temporalio.Connectors.Teams --output clients/dotnet
 
 # Regenerates docs/setup.md's table of environment variables from src/nexus_connector_teams/config.py.
 docs:

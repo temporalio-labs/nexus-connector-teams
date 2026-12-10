@@ -30,7 +30,7 @@ operations that post and stream messages as your bot in Teams conversations: it 
 | `postApprovalPrompt` | Posts a card with Approve and Deny buttons. |
 | `updateMessage` | Replaces the text of a message the bot posted. |
 
-The contract, [`teams.nexusrpc.yaml`](teams.nexusrpc.yaml), describes every field.
+The contract, [`teams.nexusrpc.yaml`](clients/teams.nexusrpc.yaml), describes every field.
 
 ## When to use it
 
@@ -78,8 +78,7 @@ started.
 **How to call it**
 
 - [Usage](docs/usage.md): calling each operation from Go and Python.
-- [Typed clients](docs/clients.md): generating typed callers from the contract for Go, Python,
-  TypeScript and Java.
+- [Typed clients](clients/): generated callers for Go, Python, TypeScript, Java and C#.
 
 **Usage**
 

@@ -9,8 +9,7 @@ make test-unit     # unit tests only (skips e2e: pytest -m "not e2e")
 make lint          # ruff check, ruff format --check, pyright
 make fmt           # ruff check --fix, ruff format
 make docs          # regenerate docs/setup.md's table of environment variables from config.py
-make generate      # regenerate src/nexus_connector_teams/generated/teamsapi from teams.nexusrpc.yaml
-make clients       # generate callers for Go, Python, TypeScript, Java into .build/clients/
+make generate      # regenerate clients/ and src/nexus_connector_teams/generated/teamsapi from clients/teams.nexusrpc.yaml
 make ci            # lint + test, as CI runs them
 ```
 

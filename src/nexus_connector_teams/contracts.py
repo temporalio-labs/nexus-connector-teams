@@ -1,6 +1,6 @@
 """The platform's view of each operation's input, built from the generated contract types.
 
-`teams.nexusrpc.yaml` is the contract. Its generated types (`generated/teamsapi`) check every
+`clients/teams.nexusrpc.yaml` is the contract. Its generated types (`generated/teamsapi`) check every
 field when a payload is decoded, so these classes only fill in the defaults the platform expects:
 an optional string the caller left out becomes "".
 """
