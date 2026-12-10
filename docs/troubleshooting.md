@@ -2,93 +2,64 @@
 
 ## Common Problems
 
-### The Outbound Connector starts but operations fail immediately
+### The Outbound Connector exits at startup
 
-Check that the Nexus endpoint exists and targets the right namespace and task queue:
+It prints one report listing every problem: missing `MICROSOFT_*` variables, Temporal configuration
+errors, or a failed connection to Temporal. Fix each one it names; the [setup page](setup.md#setup-page)
+tests your values before you start it.
+
+### Operations fail immediately, or a caller workflow never progresses
+
+Check that the Nexus endpoint exists and targets the Outbound Connector's namespace (`connectors`, or
+`TEMPORAL_NAMESPACE`) and task queue (`nexus-connector-teams`, or `NEXUS_TASK_QUEUE`):
 
 ```bash
 temporal operator nexus endpoint get --name teams-endpoint
 ```
 
-The endpoint must target namespace `connectors` (or `TEMPORAL_NAMESPACE` if set) and task queue
-`nexus-connector-teams` (or `NEXUS_TASK_QUEUE` if set).
+If the endpoint is right, check that a worker of yours is polling the caller workflow's own task queue.
 
-### A caller workflow never progresses
+The local dev server forgets the endpoint when it restarts; create it again
+([Create the Nexus Endpoint](setup.md#create-the-nexus-endpoint)).
 
-The caller's own task queue has no worker. Make sure your caller worker is running and polling the queue the
-workflow was started on. The endpoint's target namespace and task queue must also match the Outbound
-Connector's.
+### Authentication errors (401, 403) on the first call
 
-### Teams SDK errors (authentication, 401, 403)
+Credentials aren't checked at startup, so a wrong `MICROSOFT_APP_ID`, `MICROSOFT_APP_PASSWORD` or
+`MICROSOFT_TENANT_ID` shows up on the first Teams call. Run the [setup page](setup.md#setup-page)'s Test,
+which names the variable to fix. Also confirm the bot is installed in the conversation it posts to.
 
-Check `MICROSOFT_APP_ID`, `MICROSOFT_APP_PASSWORD`, and `MICROSOFT_TENANT_ID`. Credentials are not validated
-at startup; a wrong ID, password, or tenant appears on the first Teams call. Confirm the bot is installed in
-the conversation it is posting to.
+### `InvalidTeamsActivityInput`
 
-### "not active on this worker"
+`beginStream` was called in a `channel` or `groupChat`, where Teams can't stream: use `postMessage`
+there. Or `postMessage` was sent blank text.
 
-`updateStream` or `finishStream` reached a process that is not holding the stream. Either the stream was
-already finished, or the handle was modified. Begin a new stream, or fall back to `postMessage`.
+### `updateStream` or `finishStream` fails
 
-### Schedule-to-start timeout on updateStream / finishStream
+- **"not active on this worker"**: the stream was already finished, or the handle was changed. Pass the
+  handle back exactly as `beginStream` returned it, or begin a new stream.
+- **Schedule-to-start timeout** (after 10 seconds): the Outbound Connector process that opened the stream
+  has stopped, and the stream is gone. Post the rest of the reply with `postMessage`.
 
-The process that opened the stream has stopped. Its private task queue has no poller, so the operation times
-out in 10 seconds. Post the remaining reply with `postMessage`.
+See [Stream Pinning](how-it-works.md#stream-pinning) for why.
 
-### The dev server forgets the endpoint on restart
+## Logs
 
-The local dev server does not persist state. After restarting it, recreate the endpoint:
-
-```bash
-temporal operator nexus endpoint create \
-  --name teams-endpoint \
-  --target-namespace connectors \
-  --target-task-queue nexus-connector-teams \
-  --description-file ./endpoint-description.md
-```
-
-## Stream Pinning
-
-The Teams SDK's stream object lives in the memory of the process that opened it. Only that process can update
-or finish the stream.
-
-Each Outbound Connector process polls two task queues:
-
-- **Shared queue** (`nexus-connector-teams` or `NEXUS_TASK_QUEUE`): serves the Nexus endpoint. Handles
-  `beginStream`, `postMessage`, `postApprovalPrompt`, and `updateMessage` on whichever process picks them up.
-- **Private queue** (`<shared queue>-stream-<random hex>`): unique per process, assigned at startup. Handles
-  `updateStream` and `finishStream` for streams that this process opened.
-
-`beginStream` returns the private queue in the `StreamHandle`'s `taskQueue` field. `updateStream` and
-`finishStream` start their activity on that queue with a 10-second schedule-to-start timeout.
-
-**Always pass the handle back unchanged.** If the process holding the stream stops, its private queue has no
-poller, the operation fails after 10 seconds, and the stream cannot be recovered. Fall back to `postMessage`
-for the remaining content.
-
-## Streaming Is 1:1 Only
-
-Teams supports native streaming only in personal (1:1) conversations. Calling `beginStream` with
-`conversationType` `channel` or `groupChat` (any case) fails immediately with `InvalidTeamsActivityInput`
-and does not call Teams. Use `postMessage` in channels and group chats.
+The Outbound Connector logs to stderr, one line per operation (`Teams operation completed` or `Teams
+operation failed`, never with message text). Set `LOG_LEVEL` and `LOG_FORMAT`; see
+[setup](setup.md#environment-variables).
 
 ## Known Gaps
 
-This connector does not yet match the behavior of the other connectors (`nexus-connector-http`,
-`nexus-connector-stripe`):
+Unlike the other connectors (`nexus-connector-http`, `nexus-connector-stripe`):
 
-- **No retries.** Each operation makes one attempt. The other connectors retry retryable errors with backoff,
-  respecting the caller's Nexus timeout. Here a Teams 429 or 5xx fails the operation.
-- **No rate limiting** across calls, and no caller-timeout handling: the activity's timeouts are fixed,
-  regardless of the caller's Nexus timeout.
-- **No caller-supplied idempotency key.** A retried Nexus start is deduplicated by activity ID; a second
-  Nexus operation for the same message (after a workflow reset, for example) posts again.
-- **No startup credential check.** A wrong app ID, password, or tenant appears on the first call, not at
-  startup.
-- **Streams do not survive a restart of the Outbound Connector.** See [Stream Pinning](#stream-pinning).
-- **`postMessage` and `postApprovalPrompt` do not return the new message's ID.**
-- **Sending only.** Inbound messages and card clicks go to the bot's webhook, outside this connector.
-- **The password is an environment variable.** No secret-manager integration.
+- **No retries.** Each operation makes one attempt, so a Teams 429 or 5xx fails it.
+- **No rate limiting**, and the activity's timeouts are fixed regardless of the caller's Nexus timeout.
+- **No caller-supplied idempotency key.** A retried Nexus start doesn't post twice, but a second operation
+  for the same message (after a workflow reset, for example) does.
+- **Streams don't survive a restart** of the Outbound Connector.
+- **`postMessage` and `postApprovalPrompt` don't return the new message's ID.**
+- **Sending only.** Inbound messages and card clicks go to the bot's webhook.
+- **The password is an environment variable**, with no secret-manager integration.
 
 ## Reference Links
 
@@ -96,4 +67,3 @@ This connector does not yet match the behavior of the other connectors (`nexus-c
 - [Bot Framework Service URLs](https://learn.microsoft.com/en-us/azure/bot-service/bot-service-channels-reference)
 - [Azure Bot resource](https://learn.microsoft.com/en-us/azure/bot-service/bot-service-quickstart-registration)
 - [Temporal Nexus documentation](https://docs.temporal.io/nexus)
-- [Temporal standalone activities](https://docs.temporal.io/activities)

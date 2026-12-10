@@ -38,7 +38,7 @@ markers = ["e2e: starts a local Temporal dev server (skipped with -m 'not e2e')"
 [tool.ruff]
 line-length = 120
 target-version = "py311"
-extend-exclude = ["src/nexus_connector_teams/generated"]
+extend-exclude = ["src/nexus_connector_teams/generated", "clients"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "ASYNC"]

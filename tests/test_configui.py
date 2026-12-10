@@ -93,7 +93,13 @@ async def test_settings_json_lists_every_variable_and_never_a_secret() -> None:
 
     names = [v["name"] for s in p["sections"] for v in s["variables"]]
     assert names == [v.name for v in PROGRAM.variables()], "every variable in the settings list, in its order"
-    assert [s["title"] for s in p["sections"]] == ["Microsoft Entra app and bot", "Nexus", "Temporal", "Network"]
+    assert [s["title"] for s in p["sections"]] == [
+        "Microsoft Entra app and bot",
+        "Nexus",
+        "Temporal",
+        "Network",
+        "Logging",
+    ]
     for s in p["sections"]:
         for v in s["variables"]:
             assert list(v) == ["name", "help", "default", "required", "secret", "external", "aliases"]
@@ -738,3 +744,54 @@ async def test_temporal_check_against_a_dev_server() -> None:
         assert check_titled(result, "Temporal")["problems"][0].startswith('Namespace "missing" doesn\'t exist.')
     finally:
         await env.shutdown()
+
+
+# --- split_addr and main() tests ---
+
+from nexus_connector_teams.configui.__main__ import main as configui_main  # noqa: E402
+from nexus_connector_teams.configui.__main__ import split_addr  # noqa: E402
+
+
+def test_split_addr_simple() -> None:
+    assert split_addr("localhost:8090") == ("localhost", 8090)
+
+
+def test_split_addr_ipv6() -> None:
+    assert split_addr("[::1]:9090") == ("::1", 9090)
+
+
+def test_split_addr_no_port_raises() -> None:
+    with pytest.raises(ValueError, match="isn't host:port"):
+        split_addr("localhost")
+
+
+def test_split_addr_non_digit_port_raises() -> None:
+    with pytest.raises(ValueError, match="isn't host:port"):
+        split_addr("localhost:abc")
+
+
+def test_configui_main_bad_addr_exits(monkeypatch: pytest.MonkeyPatch) -> None:
+    with pytest.raises(SystemExit) as exc:
+        configui_main(["--addr", "no-port"])
+    assert "--addr" in str(exc.value)
+
+
+def test_configui_main_non_loopback_exits(monkeypatch: pytest.MonkeyPatch) -> None:
+    with pytest.raises(SystemExit) as exc:
+        configui_main(["--addr", "192.168.1.1:8090"])
+    assert "localhost" in str(exc.value)
+
+
+def test_configui_main_calls_serve(monkeypatch: pytest.MonkeyPatch) -> None:
+    import nexus_connector_teams.configui.__main__ as configui_main_module
+
+    served: list[tuple[Server, str, int]] = []
+
+    def fake_serve(server: Server, host: str, port: int) -> None:
+        served.append((server, host, port))
+
+    monkeypatch.setattr(configui_main_module, "serve", fake_serve)
+    configui_main(["--addr", "localhost:8091"])
+    assert len(served) == 1
+    assert served[0][1] == "localhost"
+    assert served[0][2] == 8091

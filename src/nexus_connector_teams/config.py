@@ -15,6 +15,7 @@ from microsoft_teams.api.auth.cloud_environment import PUBLIC, CloudEnvironment
 from microsoft_teams.api.auth.cloud_environment import from_name as cloud_from_name
 from temporalio.envconfig import ClientConfig, ClientConnectConfig
 
+from .logs import FORMATS, LEVELS
 from .settings import Env, Program, Section, Temporal, Variable, mask_url_password
 
 DEFAULT_SERVICE_URL = "https://smba.trafficmanager.net/teams/"
@@ -119,6 +120,35 @@ TASK_QUEUE = Variable(
     parse=_optional(DEFAULT_TASK_QUEUE),
 )
 
+
+def _log_level(value: str) -> int:
+    value = value.strip() or "info"
+    if value not in LEVELS:
+        raise ValueError(f"LOG_LEVEL must be {', '.join(LEVELS)}; got {value!r}")
+    return LEVELS[value]
+
+
+def _log_format(value: str) -> str:
+    value = value.strip() or "text"
+    if value not in FORMATS:
+        raise ValueError(f"LOG_FORMAT must be {', '.join(FORMATS)}; got {value!r}")
+    return value
+
+
+LOG_LEVEL = Variable(
+    name="LOG_LEVEL",
+    default="info",
+    help="The least severe log lines written: `debug`, `info`, `warn` or `error`. At `info`, one line per "
+    "operation with its outcome.",
+    parse=_log_level,
+)
+LOG_FORMAT = Variable(
+    name="LOG_FORMAT",
+    default="text",
+    help="`text` (`key=value` pairs) or `json` (one object per line), to stderr.",
+    parse=_log_format,
+)
+
 _HTTP_LIBRARIES = "the Teams SDK (httpx2) and MSAL (requests)"
 _PROXY_READ = (
     "Both read it through Python's `urllib.request.getproxies`, which reads the lower-case name first: when that is "
@@ -213,6 +243,7 @@ PROGRAM = Program(
             docs="See [Connecting to Temporal Cloud](#connecting-to-temporal-cloud).",
         ).section(),
         Section("Network", variables=NETWORK_VARIABLES),
+        Section("Logging", variables=[LOG_LEVEL, LOG_FORMAT]),
     ],
 )
 
@@ -228,6 +259,8 @@ class Settings:
     cloud: CloudEnvironment = PUBLIC
     oauth_url: str = ""
     """"" for the cloud's Bot Framework token service."""
+    log_level: int = LEVELS["info"]
+    log_format: str = "text"
 
     @classmethod
     def from_env(cls, env: Env) -> Settings:
@@ -242,6 +275,8 @@ class Settings:
             task_queue=TASK_QUEUE.value(values),
             cloud=CLOUD.value(values),
             oauth_url=OAUTH_URL.value(values),
+            log_level=LOG_LEVEL.value(values),
+            log_format=LOG_FORMAT.value(values),
         )
 
 

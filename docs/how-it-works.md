@@ -12,22 +12,14 @@
 └──────────────────────────┘  callback  └──────────────────────────────────────────┘
 ```
 
-## Code Structure
+## Guarantees and Limits
 
-| File | Contents |
-|---|---|
-| `teams.nexusrpc.yaml` | The contract: operations, inputs, outputs, and validation rules. |
-| `src/nexus_connector_teams/generated/teamsapi/` | Python types and service definition generated from the contract by nexgen. Never edit by hand. |
-| `src/nexus_connector_teams/service.py` | `TeamsServiceHandler`: one `@nexus.temporal_operation` per operation, each starting one standalone activity with `TemporalNexusClient.start_activity`. |
-| `src/nexus_connector_teams/activities.py` | `TeamsActivities`: one activity per operation (`BeginStream`, `UpdateStream`, `FinishStream`, `PostMessage`, `PostApprovalPrompt`, `UpdateMessage`). Translates generated inputs to platform types and maps `ContractError` to `InvalidTeamsActivityInput`. |
-| `src/nexus_connector_teams/contracts.py` | Frozen dataclasses built from the generated models with `from_model`, and `ContractError`. |
-| `src/nexus_connector_teams/platform.py` | `TeamsPlatform`: Teams SDK calls, the approval card, and in-memory stream management. No Temporal imports. |
-| `src/nexus_connector_teams/config.py` | Every environment variable the Outbound Connector reads (`PROGRAM`), with its help, default and check; `Settings.from_env(env)`, which loads them through `PROGRAM`; and the Temporal connection (`temporal_connect_config(env)`). |
-| `src/nexus_connector_teams/settings/` | Declaring and reading environment variables: `Program`, `Section`, `Variable`, `Family`, and `Env` (`os_env()` or a dict). `env.py` is the only code that reads the process's environment; a test fails if any other does. `docs.py` generates the table in `docs/setup.md`. |
-| `src/nexus_connector_teams/teams.py` | `new_platform(settings, worker_task_queue)`: the one place the Teams SDK's `App` and `ApiClient`s are built, handing the SDK every value it would otherwise read from the environment (`CLOUD`, `OAUTH_URL`, the credentials). The Outbound Connector and the setup page both use it; `bot_token(platform)` gets a token the way each Bot Framework call does. |
-| `src/nexus_connector_teams/worker.py` | `stream_task_queue`, `new_workers`, and `main`, which loads `Settings` and the Temporal connection from `os_env()` and builds the platform with `new_platform`. |
-| `src/nexus_connector_teams/configui/` | The setup page (`make configui`): shows `config.PROGRAM`, tests values without changing any environment, and lists the `export` lines. `server.py` and `temporal.py` are generic, `index.html` is the same file as in the Go connectors, and `connector.py` has this connector's Entra token check, through `teams.new_platform` and `teams.bot_token`. Not part of the Outbound Connector, which never imports it. `gendocs.py` writes `docs/setup.md`'s table (`make docs`). |
-| `endpoint-description.md` | The endpoint description shown to callers in the Temporal UI. |
+- **Auth**: the Entra app's client secret, from the environment ([setup](setup.md#environment-variables)); no secret manager.
+- **Errors**: invalid input fails without retrying; Teams errors fail the operation ([errors](errors.md)).
+- **Delivery**: one attempt per operation, deduplicated by Nexus request ID; no retries or rate limiting ([Known Gaps](troubleshooting.md#known-gaps)).
+- **Encoding and encryption**: JSON payloads with no payload codec, so the connector's namespace stores message text unencrypted; HTTPS to Teams, TLS to Temporal when configured ([setup](setup.md#connecting-to-temporal-cloud)).
+- **Limits**: streaming in 1:1 chats only, and streams end with their process ([Stream Pinning](#stream-pinning)).
+- **Inbound**: not supported; replies and card clicks go to the bot's webhook ([Known Gaps](troubleshooting.md#known-gaps)).
 
 ## Operation Lifecycle
 
@@ -45,40 +37,19 @@
 
 A retried Nexus start reaches the same activity (same ID), so it does not call Teams again.
 
-## Worker Processes
+## Stream Pinning
 
-Each Outbound Connector process runs two workers via `new_workers`:
+The Teams SDK's stream object lives in the memory of the process that opened it, so only that process
+can update or finish the stream. Each Outbound Connector process therefore polls two task queues:
 
-- **Shared-queue worker**: polls `nexus-connector-teams` (or `NEXUS_TASK_QUEUE`). Runs the Nexus service and
-  the activities for `beginStream`, `postMessage`, `postApprovalPrompt`, and `updateMessage`.
-- **Private stream worker**: polls `<shared queue>-stream-<random hex>`, unique per process. Runs the
-  activities for `updateStream` and `finishStream` for streams this process opened.
+- **Shared queue** (`nexus-connector-teams`, or `NEXUS_TASK_QUEUE`): serves the Nexus endpoint and runs
+  `beginStream`, `postMessage`, `postApprovalPrompt` and `updateMessage`.
+- **Private queue** (`<shared queue>-stream-<random hex>`, unique per process): runs `updateStream` and
+  `finishStream` for the streams this process opened.
 
-Both workers share the same `TeamsPlatform` instance, which holds the open streams in memory. See
-[Stream Pinning](troubleshooting.md#stream-pinning).
+`beginStream` returns the private queue in the handle's `taskQueue`, and `updateStream` and
+`finishStream` run there with a 10-second schedule-to-start timeout. So you can run as many processes
+as you like on one task queue, as long as callers pass the handle back unchanged. If the process stops,
+its stream is lost: finish the reply with `postMessage`.
 
-## Regenerating the Contract Bindings
-
-After editing `teams.nexusrpc.yaml`, regenerate the Python bindings and commit them:
-
-```bash
-make generate
-```
-
-CI fails if the generated code is out of date. Never edit files in
-`src/nexus_connector_teams/generated/teamsapi/` by hand.
-
-## Adding an Operation
-
-A new operation requires changes in five places:
-
-1. Add it to `teams.nexusrpc.yaml` and run `make generate`.
-2. Add an activity to `activities.py` and register it in `new_workers` on the right queue.
-3. Add a `@nexus.temporal_operation` to `service.py`.
-4. Add a caller workflow to `tests/caller.py`.
-5. Add a test case to `tests/test_e2e.py`.
-
-A new environment variable goes in `config.py` only: a `Variable` with its help, default and parse
-function, in a section of `PROGRAM`, read in `Settings.from_env`. Then run `make docs` to regenerate the
-[environment-variable table](setup.md#environment-variables); a test fails while it is stale. Never read
-the environment directly. Never log the app password.
+For the code, see [AGENTS.md](../AGENTS.md#how-the-code-works).

@@ -11,6 +11,7 @@ from temporalio.client import Client
 from temporalio.envconfig import ClientConnectConfig
 from temporalio.worker import Worker
 
+from . import logs
 from .activities import TeamsActivities
 from .config import Settings, temporal_connect_config
 from .platform import TeamsPlatform
@@ -59,8 +60,6 @@ def new_workers(client: Client, task_queue: str, platform: TeamsPlatform) -> tup
 
 
 async def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-
     # Check the Outbound Connector's configuration and Temporal connectivity independently so one run reports
     # every problem rather than only the first.
     problems: list[str] = []
@@ -71,6 +70,7 @@ async def main() -> None:
         settings = Settings.from_env(env)
     except ValueError as e:
         problems.append(f"Invalid Outbound Connector configuration:\n{_indent(str(e))}")
+    logs.configure(settings.log_level if settings else logging.INFO, settings.log_format if settings else "text")
 
     connect_config: ClientConnectConfig | None = None
     try:

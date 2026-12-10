@@ -50,12 +50,17 @@ jobs:
       - name: Run tests
         run: uv run pytest
 
+      # make generate runs gofmt on the Go client.
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+
       - name: Check generated code is up to date
         run: |
           make generate
-          if [ -n "$(git status --porcelain src/nexus_connector_teams/generated)" ]; then
+          if [ -n "$(git status --porcelain clients src/nexus_connector_teams/generated)" ]; then
             echo "Generated code is out of date. Run 'make generate' and commit."
-            git status --porcelain src/nexus_connector_teams/generated
-            git diff src/nexus_connector_teams/generated
+            git status --porcelain clients src/nexus_connector_teams/generated
+            git diff clients src/nexus_connector_teams/generated
             exit 1
           fi
