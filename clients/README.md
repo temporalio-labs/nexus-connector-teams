@@ -6,11 +6,11 @@ the contract and run `make generate` from the repo root.
 
 | Language | Folder | Package |
 |---|---|---|
-| Go | [`go/teamsapi`](go/teamsapi) | `teamsapi` (copy it; this repo isn't a Go module) |
-| Python | [`python/teamsapi`](python/teamsapi) | `teamsapi` |
-| TypeScript | [`typescript/teamsapi`](typescript/teamsapi) | `teamsapi` |
-| Java | [`java/io/temporal/connectors/teams`](java/io/temporal/connectors/teams) | `io.temporal.connectors.teams` |
-| C# | [`dotnet`](dotnet) | `Temporalio.Connectors.Teams` |
+| Go | [`go/teamsapi`](go/teamsapi/teamsapi.go) | `teamsapi` (copy it; this repo isn't a Go module) |
+| Python | [`python/teamsapi`](python/teamsapi/__init__.py) | `teamsapi` |
+| TypeScript | [`typescript/teamsapi`](typescript/teamsapi/index.ts) | `teamsapi` |
+| Java | [`java/io/temporal/connectors/teams`](java/io/temporal/connectors/teams/TeamsService.java) | `io.temporal.connectors.teams` |
+| C# | [`dotnet`](dotnet/Services.cs) | `Temporalio.Connectors.Teams` |
 
 To use one, copy its folder into your project; [Usage](../docs/usage.md) shows a call. They need at least the SDK versions in
 nexgen's [SDK requirements](https://github.com/temporalio/nexgen/tree/v0.2.13#sdk-requirements).

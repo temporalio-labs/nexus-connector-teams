@@ -24,7 +24,7 @@ the stream. See [Stream Pinning](how-it-works.md#stream-pinning).
 
 ## From a Go Workflow
 
-Copy the Go types from [`clients/go/teamsapi`](../clients/go/teamsapi) into your module.
+Copy the Go types from [`clients/go/teamsapi`](../clients/go/teamsapi/teamsapi.go) into your module.
 
 ```go
 import (
@@ -68,7 +68,7 @@ variable). The other operations work the same way with `PostMessageInput`, `Post
 
 ## From a Python Workflow
 
-Copy the Python types from [`clients/python/teamsapi`](../clients/python/teamsapi) into your project.
+Copy the Python types from [`clients/python/teamsapi`](../clients/python/teamsapi/__init__.py) into your project.
 They need `temporalio` 1.35 or later.
 
 ```python
@@ -91,4 +91,4 @@ class NotifyWorkflow:
 
 [`tests/caller.py`](../tests/caller.py) has workflows that call every operation, including a stream.
 
-For TypeScript, Java, C#, or plain JSON without a generated client, see [Typed clients](../clients/).
+For TypeScript, Java, C#, or plain JSON without a generated client, see [Typed clients](../clients/README.md).

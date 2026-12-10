@@ -52,15 +52,14 @@ What to know before you start:
   restarts, finish the reply with `postMessage`.
 - **Nothing is retried.** Each operation makes one attempt, unlike the other connectors. See
   [Known Gaps](docs/troubleshooting.md#known-gaps).
-
-It is not a fit when:
-
-- You need retries after a Teams 429 or 5xx built in.
-- You need the posted message's ID back from `postMessage` or `postApprovalPrompt`: they return
-  nothing today.
-- You need payloads encrypted with your codec: this connector doesn't support it yet.
+- **Not yet supported:** getting the posted message's ID back from `postMessage` or
+  `postApprovalPrompt`, and encrypting payloads with your codec.
 
 ## Documentation
+
+**How it works**
+
+- [How it works](docs/how-it-works.md): the architecture, guarantees and stream pinning.
 
 **Setup**
 
@@ -78,7 +77,7 @@ started.
 **How to call it**
 
 - [Usage](docs/usage.md): calling each operation from Go and Python.
-- [Typed clients](clients/): generated callers for Go, Python, TypeScript, Java and C#.
+- [Typed clients](clients/README.md): generated callers for Go, Python, TypeScript, Java and C#.
 
 **Usage**
 
@@ -89,10 +88,6 @@ started.
 
 - [Testing](docs/testing.md): running the tests, which need no Microsoft account, and a local Teams
   emulator. The test caller is working sample code for every operation.
-
-**Design**
-
-- [How it works](docs/how-it-works.md): the architecture, guarantees and stream pinning.
 
 AI agents: see [AGENTS.md](AGENTS.md).
 
